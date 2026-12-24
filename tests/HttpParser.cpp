@@ -148,6 +148,41 @@ int main() {
         }
     }
 
+    /* RFC 9110 7.2: the port of a Host is digits only, or empty */
+    struct {
+        const char *host;
+        bool accept;
+    } portCases[] = {
+        {"localhost", true},
+        {"localhost:", true},
+        {"localhost:8080", true},
+        {"[::1]", true},
+        {"[::1]:8080", true},
+        {"localhost:abc", false},
+        {"localhost:80a", false},
+        {"localhost:80:80", false},
+        {"[::1]:abc", false},
+    };
+
+    for (auto &c : portCases) {
+        std::string req = std::string("GET / HTTP/1.1\r\nHost: ") + c.host + "\r\n\r\n";
+        unsigned int length = (unsigned int) req.size();
+        req.append(32, 'E');
+
+        void *portUser = (void *) 13;
+        uWS::HttpParser portParser;
+        auto [portErr, portReturned] = portParser.consumePostPadded(req.data(), length, portUser, nullptr, [](void *s, uWS::HttpRequest *) -> void * {
+            return s;
+        }, [](void *s, std::string_view, bool) -> void * {
+            return s;
+        });
+
+        if ((portReturned == portUser) != c.accept) {
+            std::cerr << "Host \"" << c.host << "\" expected " << (c.accept ? "accept" : "400") << std::endl;
+            return 1;
+        }
+    }
+
     /* RFC 9112 3.2.4: the asterisk form is only for OPTIONS, the app gets "*" as URL */
     for (std::string method : {"OPTIONS", "GET"}) {
         std::string req = method + " * HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n";

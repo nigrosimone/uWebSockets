@@ -488,6 +488,15 @@ private:
                 return true; // Invalid character found
             }
         }
+        /* RFC 9110 7.2: after the first colon there is only the port, digits. The colons of an IPv6 address are in [] */
+        size_t colon = host.find(':', host[0] == '[' ? host.find(']') : 0);
+        if (colon != std::string_view::npos) {
+            for (char c : host.substr(colon + 1)) {
+                if (c < '0' || c > '9') {
+                    return true;
+                }
+            }
+        }
         return false;
     }
     
